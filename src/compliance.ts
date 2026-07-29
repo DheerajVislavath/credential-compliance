@@ -1,3 +1,4 @@
+import { resolve } from "path";
 /**
  * compliance.ts — IMPLEMENT THE FUNCTIONS IN THIS FILE.
  *
@@ -12,6 +13,8 @@ import type {
   Credential,
   ExpiringCredential,
   StateComplianceRow,
+  Paginated,
+  CursorResponse
 } from "./types.js";
 
 export const BASE_URL = process.env.API_BASE_URL ?? "http://localhost:4100";
@@ -30,6 +33,60 @@ export class ApiError extends Error {
   }
 }
 
+export async function fetchJson<T>(url: string): Promise<T> {
+  const response = await fetch(url);
+  if (!response.ok) {
+    throw new ApiError(response.status, `Request failed: ${response.status}`)
+  }
+  return (await response.json()) as T;
+}
+
+export async function fetchWithRetry<T>(
+  url: string,
+  maxRetries = 3,
+  baseDelayMs = 200
+  ): Promise<T> {
+    let lastError: unknown;
+    for (let attempt = 0; attempt <= maxRetries; attempt++) {
+      try {
+        return await fetchJson<T>(url);
+      } catch(error) {
+        lastError = error;
+        const retry = error instanceof ApiError && (error.status === 429 || error.status >= 500)
+        if (!retry || attempt === maxRetries) throw error;
+        const delay = baseDelayMs * 2 ** attempt;
+        await sleep(delay);
+      }
+    }
+    throw lastError;
+}
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
+
+// page-number style
+
+// cursor style — same loop, carry a string
+// page-number style
+
+
+export async function fetchAll<T>(
+  urlFor: (cursor: string | null) => string,
+): Promise<T[]> {
+  const all: T[] = [];
+  let cursor: string | null = null;
+
+  do {
+    const res: CursorResponse<T> = await fetchWithRetry(urlFor(cursor));
+    all.push(...res.items);
+    cursor = res.nextCursor;
+  } while (cursor !== null);
+
+  return all;
+}
+
+// cursor style — same loop, carry a string
+
+
 /**
  * TASK 1 — Fetch every clinician.
  *
@@ -41,7 +98,11 @@ export class ApiError extends Error {
  * Requirements: return all clinicians in API order.
  */
 export async function fetchAllClinicians(): Promise<Clinician[]> {
-  throw new Error("Not implemented");
+  return fetchAll<Clinician>((cursor) =>
+    cursor === null
+      ? `${BASE_URL}/clinicians`
+      : `${BASE_URL}/clinicians?cursor=${encodeURIComponent(cursor)}`,
+  );
 }
 
 /**
@@ -57,6 +118,7 @@ export async function fetchAllClinicians(): Promise<Clinician[]> {
 export async function fetchCredentials(clinicianId: number): Promise<Credential[]> {
   throw new Error("Not implemented");
 }
+
 
 /**
  * TASK 3 — Find credentials expiring soon.

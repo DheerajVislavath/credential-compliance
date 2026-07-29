@@ -38,3 +38,15 @@ export interface StateComplianceRow {
   /** nonCompliantCount / clinicianCount, rounded to 3 decimal places. */
   nonComplianceRate: number;
 }
+
+export interface Paginated<T> {
+  data: T[];
+  nextPage: number | null;   // null on last page
+  totalCount: number;
+}
+
+
+export interface CursorResponse<T> {
+  items: T[];
+  nextCursor: string | null;
+}

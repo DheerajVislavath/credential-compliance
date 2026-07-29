@@ -5,11 +5,16 @@
  * You can change this file freely; it is not graded directly, but a working
  * end-to-end run is expected.
  */
-import { getExpiringCredentials, getStateCompliance } from "./compliance.js";
+import { getExpiringCredentials, getStateCompliance, fetchAllClinicians } from "./compliance.js";
 
 const REFERENCE_DATE = process.env.REFERENCE_DATE ?? "2026-08-01";
 
 async function main(): Promise<void> {
+
+
+  const clinicians = await fetchAllClinicians();
+  console.log("\nClinicians:");
+  console.table(JSON.stringify(clinicians));
   console.log(`Reference date: ${REFERENCE_DATE}\n`);
 
   const expiring = await getExpiringCredentials(REFERENCE_DATE, 30);
@@ -19,6 +24,7 @@ async function main(): Promise<void> {
   const compliance = await getStateCompliance(REFERENCE_DATE);
   console.log("\nPer-state compliance:");
   console.table(compliance);
+
 }
 
 main().catch((error: unknown) => {
